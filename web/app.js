@@ -80,7 +80,7 @@ function notes(){return '<article class="wide"><div class="head">'+I('Замет
 function baseRender(){
  $('nav').innerHTML=pages.map((p,i)=>'<button class="'+(page===i?'on':'')+'" onclick="go('+i+')">'+I(p)+p+'</button>').join('')
  const h=new Date().getHours(),g=h<5?'Доброй ночи':h<12?'Доброе утро':h<18?'Добрый день':'Добрый вечер'
- const title=[day===today()?g+', '+esc(data.name||'Женя'):cap(fmt(day,{weekday:'long'})),'Календарь','Цели и мечты','Статистика'][page]
+ const title=[day===today()?g+', <span>'+esc(data.name||'Женя')+'</span>':cap(fmt(day,{weekday:'long'})),'Календарь','Цели и мечты','Статистика'][page]
  $('#banner').innerHTML='<div class="row date"><button onclick="go(1)">'+I('Календарь')+cap(fmt(day,{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'</button><button aria-label="Предыдущий день" onclick="choose(shift(day,-1))">'+I('prev')+'</button><button aria-label="Следующий день" onclick="choose(shift(day,1))">'+I('next')+'</button></div><h1>'+title+'</h1><button class="primary" onclick="'+(page===2?'entry(2)':page?'choose(today())':'quick()')+'">'+(page===2?I('plus')+'Добавить цель':page?'Сегодня':I('plus')+'Добавить запись')+'</button>'
  $('main').innerHTML=(page===0?cards()+'<section class="grid home">'+panel(0)+panel(1)+'<article class="studio">'+studio()+'</article>'+notes()+'</section>':page===1?calendar():page===2?'<section class="grid">'+panel(2)+panel(3)+'</section>':stats())+'<footer class="row between"><button id="state" onclick="sync()">'+statusText+'</button><button onclick="backup()">Скачать данные</button></footer>'
 }
@@ -112,65 +112,161 @@ function entry(t,j){if(t===1)return mealEdit(j);if(t===2||t===3)return goalEdit(
  if(a?.text)removeBtn(()=>{if(t===4)delete data[day].note;else entries(t).splice(j,1)})
 }
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)')
-let rainOn=localStorage.rain==='on'||(localStorage.rain!=='off'&&!reduceMotion.matches)
-let frame
-function rain(){
- cancelAnimationFrame(frame)
- const canvas=$('#rain'),ctx=canvas.getContext('2d'),w=canvas.clientWidth,h=canvas.clientHeight
- const ratio=Math.min(devicePixelRatio||1,1.6)
- canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio)
- if(!rainOn||document.hidden||!w||!h)return
- ctx.scale(ratio,ratio)
- const rand=Math.random
- const streaks=Array.from({length:Math.min(460,Math.ceil(w*h/1750))},()=>({x:rand()*w,y:rand()*h,z:rand()}))
- const beads=Array.from({length:Math.min(130,Math.ceil(w/10))},()=>({x:w*rand(),y:h*rand(),r:.85+rand()*1.45,v:rand()*22,seed:rand()*60}))
- // Protect the figure in the standard panoramic background.
- if(!data.bg && page===0){
- const phone=w<=530,tablet=w<=800
- const scale=Math.max(w/3,h+(phone?34:tablet?85:140))
- const x=(w-3*scale)*(phone?.73:w<=1050?.66:.5)+2.13*scale
- ctx.beginPath();ctx.rect(0,0,w,h)
- ctx.moveTo(x-.58*scale,h);ctx.lineTo(x-.48*scale,.52*scale)
- ctx.lineTo(x-.18*scale,.37*scale);ctx.bezierCurveTo(x-.30*scale,-.10*scale,x+.30*scale,-.10*scale,x+.18*scale,.37*scale)
- ctx.lineTo(x+.46*scale,.52*scale);ctx.lineTo(x+.58*scale,h);ctx.closePath();ctx.clip('evenodd')
+let animated=localStorage.noctisMotion==='on'||(localStorage.noctisMotion!=='off'&&!reduceMotion.matches)
+let frame, orbit=0, aimX=0,aimY=0, tiltX=0,tiltY=0, impulse=-10
+const neuralCanvas=$('#core'), scene=$('.hero')
+scene.addEventListener('pointermove',ev=>{
+ const r=neuralCanvas.getBoundingClientRect()
+ aimX=Math.max(-1,Math.min(1,(ev.clientX-r.left)/r.width*2-1))
+ aimY=(ev.clientY-r.top)/r.height*2-1
+})
+scene.addEventListener('pointerleave',()=>{aimX=aimY=0})
+scene.addEventListener('pointerdown',ev=>{if(!ev.target.closest('button'))impulse=orbit})
+const brain=(()=>{
+ const tau=2*Math.PI,{sin,cos,hypot}=Math
+ let seed=21733
+ const rng=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ const pts=[],links=[],cloud=[],dust=[]
+ // A folded cortical surface for each hemisphere, with the medial faces separated.
+ function cortex(a,b,side){
+ const x=Math.abs(cos(a)*sin(b)),y=cos(b),z=sin(a)*sin(b)
+ const u=x+.065*sin(9*y+side)+.05*cos(11*z)
+ const v=y+.083*sin(8*x+3*z)+.045*cos(15*x+side)
+ const sulcus=Math.min(Math.abs(sin(9*v+2*z)),Math.abs(sin(8*u-1.6*y+z)))
+ const folds=.042*sin(16*u+3*y)*cos(14*v)+.023*sin(z*11+4*x+side)-.107*Math.exp(-32*sulcus*sulcus)
+ const radius=1+folds+.032*sin(5*x+3*y)
+ const lower=Math.max(0,y-.12)
+ const width=1.08*(1-.18*lower+.035*cos(7*y))
+ return [side*(.026+x*radius*width),y*.84*radius+.05*z+.04*x+.07*lower*cos(x*9)+.09*(1-x)*lower,z*.86*radius]
  }
+ for(const side of [-1,1]){
+ const start=pts.length
+ for(let j=0;j<620;j++){
+ let a=(j*2.39996323%tau)*.5-Math.PI/2+rng()*.08,b=Math.acos(1-2*(j+.5)/620)
+ const p=cortex(a,b,side)
+ pts.push([...p,rng(),rng()*tau])
+ }
+ for(let j=start;j<pts.length;j++){
+ const p=pts[j],candidates=[]
+ for(let k=start;k<pts.length;k++)if(j!==k){
+ const q=pts[k],d=(p[0]-q[0])**2+(p[1]-q[1])**2+(p[2]-q[2])**2
+ if(d<.082)candidates.push([k,d])
+ }
+ candidates.sort((a,b)=>a[1]-b[1])
+ for(const [k] of candidates.slice(0,6))if(k>j)links.push([j,k,rng()])
+ }
+ for(let i=0;i<2000;i++){
+ const p=cortex(rng()*tau,Math.acos(1-rng()*2),side)
+ cloud.push([...p,rng()])
+ }
+ }
+ for(let i=0;i<1300;i++)dust.push([rng()*tau,.92+3.1*rng()**2,rng(),rng()*tau])
+ const spot=document.createElement('canvas');spot.width=spot.height=64
+ const c=spot.getContext('2d'),g=c.createRadialGradient(32,32,0,32,32,32)
+ for(const [n,col] of [[0,'#ffffff'],[.09,'#c7ffff'],[.19,'#56e4ffb0'],[.42,'#008aff55'],[1,'#0064ff00']])g.addColorStop(n,col)
+ c.fillStyle=g;c.fillRect(0,0,64,64)
+ const projected=pts.map(()=>[0,0,0])
+ return function setup(){
+ cancelAnimationFrame(frame)
+ if(document.hidden)return
+ const ctx=neuralCanvas.getContext('2d'),w=neuralCanvas.clientWidth,h=neuralCanvas.clientHeight
+ if(!w||!h)return
+ const dpr=Math.min(devicePixelRatio||1,1.65)
+ neuralCanvas.width=Math.round(w*dpr);neuralCanvas.height=Math.round(h*dpr)
+ const mobile=w<=700,cx=mobile?w/2:w/2+Math.min(w*.246,293),cy=h*.49
+ const R=Math.min(h*.367,w*(mobile?.307:.174))
+ ctx.setTransform(dpr,0,0,dpr,cx*dpr,cy*dpr)
+ function glow(x,y,r,alpha){ctx.globalAlpha=alpha;ctx.drawImage(spot,x-r,y-r,r*2,r*2)}
+ function arc(r,a,b,l,col,alpha){ctx.lineWidth=l;ctx.strokeStyle=col;ctx.globalAlpha=alpha;ctx.beginPath();ctx.arc(0,0,r,a,b);ctx.stroke()}
  let last=0
- function draw(ms){
- frame=requestAnimationFrame(draw)
- if(ms-last<21)return
- const dt=Math.min(.05,(ms-last)/1000);last=ms
- ctx.clearRect(0,0,w,h)
- ctx.lineCap='round'
- for(let i=0;i<3;i++){
- ctx.lineWidth=.65+i*.23;ctx.strokeStyle=['#d5e6ff35','#dcecff50','#e4f2ff70'][i]
- ctx.beginPath()
- for(const p of streaks){
- if(Math.floor(p.z*3)!==i)continue
- const length=6+17*p.z,dy=(170+p.z*315)*dt
- p.y+=dy;p.x-=dy*.085
- if(p.y>h){p.y=-length;p.x=rand()*w}
- if(p.x<0)p.x+=w
- ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-.085*length,p.y+length)
+ function paint(ms){
+ if(animated)frame=requestAnimationFrame(paint)
+ if(last&&ms-last<30)return
+ const dt=last?Math.min(.07,(ms-last)/1000):0;last=ms
+ orbit+=dt
+ const t=orbit
+ tiltX+=(aimX-tiltX)*.065;tiltY+=(aimY-tiltY)*.065
+ const yaw=.23*sin(t*.43)+.33*tiltX,pitch=-.26+.1*sin(t*.35)+.25*tiltY
+ const C=cos(yaw),S=sin(yaw),A=cos(pitch),B=sin(pitch)
+ const wave=t-impulse,pulse=1+.026*sin(2.2*t)+.08*Math.exp(-4*wave)
+ function project(p,q){
+ const z=p[2]*C-p[0]*S,dep=p[1]*B+z*A
+ const k=R*pulse*(1+dep*.13)
+ q[0]=(p[0]*C+p[2]*S)*k;q[1]=(p[1]*A-z*B)*k;q[2]=dep
+ }
+ ctx.clearRect(-cx,-cy,w,h)
+ ctx.globalCompositeOperation='lighter'
+ glow(0,0,R*1.95,.19)
+ for(const [angle,d,s,o] of dust){
+ const a=angle+t*(s-.42)*.12, x=cos(a)*d*R*1.34,y=sin(a)*d*R*.94
+ const r=.45+s*s*1.25
+ if(s>.96)glow(x,y,5,.55+.25*sin(t*2+o))
+ ctx.globalAlpha=(.28+.22*sin(t*1.6+o))*(1.2-d*.13)
+ ctx.fillStyle='#82d9ff';ctx.fillRect(x,y,r,r)
+ }
+ // Broken calibration rings behind the luminous graph
+ const outer=R*1.16
+ arc(outer,0,tau,.75,'#489aea',.28)
+ arc(outer+7,0,tau,.55,'#789dc4',.16)
+ for(let j=0;j<6;j++){
+ const a=j*tau/6+t*.075
+ arc(outer+3,a,a+.12,1.65,'#71e7ff',.63);arc(outer-4,a+.26,a+.71,.9,'#4694cb',.4)
+ }
+ ctx.beginPath();ctx.strokeStyle='#6ddcff';ctx.lineWidth=.85;ctx.globalAlpha=.44
+ for(let j=0;j<180;j++){
+ const a=j*tau/180-t*.035,r=outer+10,l=j%15===0?8:j%5===0?5:1.6
+ ctx.moveTo(cos(a)*r,sin(a)*r);ctx.lineTo(cos(a)*(r+l),sin(a)*(r+l))
+ }
+ ctx.stroke()
+ for(let j=0;j<2;j++){
+ const angle=j===0?-.24:.31
+ ctx.beginPath();ctx.ellipse(0,0,R*(1.65+j*.14),R*.52,angle,0,tau)
+ ctx.globalAlpha=.32;ctx.strokeStyle=j?'#3e94ff':'#75cfff';ctx.lineWidth=.8;ctx.stroke()
+ const a=t*(j?-.31:.42)+j*3.1,x=cos(a)*R*(1.65+j*.14),y=sin(a)*R*.52
+ glow(x*cos(angle)-y*sin(angle),x*sin(angle)+y*cos(angle),13,.98)
+ }
+ for(let i=0;i<pts.length;i++)project(pts[i],projected[i])
+ for(let group=0;group<3;group++){
+ ctx.beginPath();ctx.lineWidth=[.52,.68,.85][group]
+ ctx.strokeStyle=['#427aff','#2c9cff','#57d8ff'][group];ctx.globalAlpha=[.24,.39,.5][group]
+ for(const [i,j] of links){
+ const a=projected[i],b=projected[j]
+ if((a[2]<-.22?0:a[2]<.36?1:2)!==group)continue
+ ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1])
  }
  ctx.stroke()
  }
- for(const p of beads){
- let speed=p.v*Math.max(.04,.65+Math.sin(ms*.0016+p.seed))
- p.y+=speed*dt
- if(p.y>h+25){p.y=-5;p.x=w*rand()}
- let x=p.x+Math.sin(p.y*.058+p.seed)*1.3
- if(speed>6){
- ctx.strokeStyle='#cbeaff45';ctx.lineWidth=p.r*.65;ctx.beginPath()
- ctx.moveTo(x,p.y);ctx.quadraticCurveTo(x+1,p.y-speed*.4,p.x,p.y-speed*1.35);ctx.stroke()
+ const q=[0,0,0]
+ ctx.fillStyle='#89dcff'
+ for(const p of cloud){
+ project(p,q);ctx.globalAlpha=.27+q[2]*.21;ctx.fillRect(q[0],q[1],.6+p[3],.6+p[3])
  }
- ctx.fillStyle='#06142588';ctx.beginPath();ctx.ellipse(x,p.y,p.r,p.r*1.5,0,0,Math.PI*2);ctx.fill()
- ctx.strokeStyle='#e2f5ffcf';ctx.lineWidth=.9;ctx.beginPath();ctx.arc(x,p.y,p.r,.32,2.38);ctx.stroke()
+ for(let i=0;i<pts.length;i++){
+ const [x,y,z]=projected[i],p=pts[i],f=.64+.32*sin(t*2+p[4])
+ const size=(.78+p[3]*1.3)*(1+z*.44)
+ if(p[3]>.93)glow(x,y,size*4.8,f)
+ ctx.globalAlpha=Math.min(1,f*(1+z*.34));ctx.fillStyle=z>0?'#abf7ff':'#519bff';ctx.fillRect(x-size/2,y-size/2,size,size)
+ if(i%37===0){
+ const k=(t*.42+p[3])%1
+ ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(0,0);ctx.lineWidth=.6;ctx.strokeStyle='#5ddaff';ctx.globalAlpha=.32;ctx.stroke()
+ glow(x*k,y*k,7,.82)
  }
  }
- frame=requestAnimationFrame(draw)
-}
-document.addEventListener('visibilitychange',rain)
-new ResizeObserver(rain).observe($('.hero'))
+ for(let i=0;i<links.length;i+=46){
+ const [a,b,o]=links[i],p=projected[a],q=projected[b],k=(o+t*.72)%1
+ glow(p[0]+(q[0]-p[0])*k,p[1]+(q[1]-p[1])*k,5.6,sin(k*Math.PI)*.82)
+ }
+ const power=.83+.15*cos(t*2.2)
+ glow(0,0,R*.54,power*.85);glow(0,0,R*.22,.95)
+ for(let j=0;j<3;j++){const a=j*tau/3-t*.56;arc(R*.18,a,a+1.4,1.2,'#90ffff',.81)}
+ if(wave<1.6)arc(outer*wave,0,tau,2.4,'#87f6ff',.8-wave*.5)
+ ctx.globalAlpha=1
+ }
+ paint(performance.now())
+ }
+})()
+document.addEventListener('visibilitychange',brain)
+new ResizeObserver(brain).observe(neuralCanvas)
 let tracks=[],current=-1,db,src
 Object.assign(icons,{play:'M6 4v16l14-8Z',pause:'M6 4h4v16H6zM14 4h4v16h-4z',skip:'M4 5v14l12-7ZM19 5v14',back:'M20 5v14L8 12ZM5 5v14'})
 function plainRecord(j,active){
@@ -213,4 +309,4 @@ $('#songs').onchange=e=>{let start=tracks.length;tracks.push(...e.target.files);
 audio.onended=()=>playTrack(current+1)
 audio.onplay=audio.onpause=refreshAudio
 $('#music').innerHTML=I('music')+'<span>Музыка</span>';$('#settings').innerHTML=I('settings')
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!modal.open)sync()});window.onresize=rain;
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!modal.open)sync()});
