@@ -31,7 +31,9 @@ let version='',busy=false,dirty=false,ready=local,statusText=local?'На уст�
 try{data=JSON.parse(localStorage.getItem('noctis')||'{}');dirty=!!localStorage.getItem('pending');version=localStorage.getItem('version')||''}catch{}
 function status(s){statusText=s;if($('#state'))$('#state').textContent=s}
 function cache(){try{localStorage.setItem('noctis',JSON.stringify(data));localStorage.setItem('version',version);if(dirty)localStorage.setItem('pending','1');else localStorage.removeItem('pending')}catch{toast('Браузер не сохранил локальную копию')}}
-function save(){dirty=!local;cache();if(!local)sync()}
+function save(){
+ try{rememberVersion(localStorage.getItem('noctis')).catch(()=>status('Не удалось сохранить копию'))}catch{}
+ dirty=!local;cache();if(!local)sync()}
 async function sync(){
  if(local||busy)return
  busy=true
@@ -40,8 +42,8 @@ async function sync(){
  let r=await fetch('/journal',{cache:'no-store'});if(!r.ok)throw Error()
  let res=await r.json();ready=true
  if(res.version!==version){
- if(modal.open&&!dirty){ready=false;status('Обновить после ввода');return}if(dirty){status('Конфликт версий');conflict(res);return}
- if(data.pin||res.data.pin){diaryKey=null;unlocked={}}data=res.data;version=res.version;cache();render()
+ if(($('dialog[open]')||$('#solo'))&&!dirty){ready=false;status('Обновить после ввода');return}if(dirty){status('Конфликт версий');conflict(res);return}
+ if(data.pin||res.data.pin){diaryKey=null;unlocked={}}rememberVersion(localStorage.getItem('noctis')).catch(()=>{});data=res.data;version=res.version;cache();render()
  }}
  while(dirty){
  status('Сохранение…');let snapshot=JSON.stringify(data)
@@ -57,7 +59,7 @@ async function sync(){
 function conflict(res){ready=false;box('Две версии планера','<p>Записи изменились и здесь, и на другом устройстве. Сохрани копию перед выбором версии. Она заменит вторую целиком.</p><button class="pill" onclick="backup()">Скачать местную копию</button><p><button id="cloud" class="primary">Оставить облачную</button></p><button id="mine">Оставить местную</button>');$('#cloud').onclick=()=>{diaryKey=null;unlocked={};data=res.data;dirty=false;version=res.version;cache();modal.close();render();sync()};$('#mine').onclick=()=>{version=res.version;ready=true;modal.close();save()}}
 window.addEventListener('online',sync);window.addEventListener('focus',()=>{if(!modal.open&&!$('#deck[open]'))sync()})
 function backup(){let a=document.createElement('a');a.download='Noctis-'+today()+'.json';a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
-function go(p){page=p;month=day.slice(0,7)+'-01';render();window.scrollTo(0,0)}
+function go(p){if($('#graph[open]'))closeMap();page=p;month=day.slice(0,7)+'-01';render();window.scrollTo(0,0)}
 function choose(k){day=k;go(0)}
 function art(i){
  let s=''
@@ -107,7 +109,7 @@ function entry(t,j){if(t===1)return mealEdit(j);if(t===2||t===3)return goalEdit(
  let obj=data[scope(t)]??={}
  if(t===4){obj.note=text;return}
  let list=obj[types[t]]??=[]
- list[j??list.length]={link:a?.link,text,meal:f.get('meal'),done:a?.done||false}
+ list[j??list.length]={id:a?.id||(a?String(hashId(day+a.text+j)):uid()),link:a?.link,text,meal:f.get('meal'),done:a?.done||false}
  })
  if(a?.text)removeBtn(()=>{if(t===4)delete data[day].note;else entries(t).splice(j,1)})
 }
@@ -188,7 +190,7 @@ const brain=(()=>{
  tiltX+=(aimX-tiltX)*.065;tiltY+=(aimY-tiltY)*.065
  const yaw=.23*sin(t*.43)+.33*tiltX,pitch=-.26+.1*sin(t*.35)+.25*tiltY
  const C=cos(yaw),S=sin(yaw),A=cos(pitch),B=sin(pitch)
- const wave=t-impulse,pulse=1+.026*sin(2.2*t)+.08*Math.exp(-4*wave)
+ const wave=t-impulse,pulse=1+beat*.09+.026*sin(2.2*t)+.08*Math.exp(-4*wave)
  function project(p,q){
  const z=p[2]*C-p[0]*S,dep=p[1]*B+z*A
  const k=R*pulse*(1+dep*.13)
@@ -198,7 +200,7 @@ const brain=(()=>{
  ctx.globalCompositeOperation='lighter'
  glow(0,0,R*1.95,.1)
  for(const [angle,d,s,o] of dust){
- const a=angle+t*(s-.42)*.12, x=cos(a)*d*R*1.34,y=sin(a)*d*R*.94
+ const a=angle+t*(s-.42)*.12, x=cos(a)*d*R*(1.34+beat*.1),y=sin(a)*d*R*(.94+beat*.08)
  const r=.45+s*s*1.25
  if(s>.96)glow(x,y,5,.55+.25*sin(t*2+o))
  ctx.globalAlpha=(.28+.22*sin(t*1.6+o))*(1.2-d*.13)
@@ -256,8 +258,9 @@ const brain=(()=>{
  const [a,b,o]=links[i],p=projected[a],q=projected[b],k=(o+t*.72)%1
  glow(p[0]+(q[0]-p[0])*k,p[1]+(q[1]-p[1])*k,5.6,sin(k*Math.PI)*.82)
  }
- const power=.83+.15*cos(t*2.2)
- glow(0,0,R*.49,power*.65);glow(0,0,R*.19,.85)
+ memoryLight(ctx,projected,glow,t)
+ const power=.8+.12*cos(t*2.2)+beat*.37
+ glow(0,0,R*(.49+beat*.32),power*.65);glow(0,0,R*.19,.85)
  for(let j=0;j<3;j++){const a=j*tau/3-t*.56;arc(R*.18,a,a+1.4,1.2,'#ffffff',.81)}
  if(wave<1.6)arc(outer*wave,0,tau,2.4,'#dfdfdf',.8-wave*.5)
  ctx.globalAlpha=1
@@ -282,6 +285,7 @@ function studio(full=false){
 }
 function skipTrack(n){if(!tracks.length)return player();playTrack(Math.max(0,current)+n)}
 function switchPlay(){
+ if(tracks.length)connectMusic()
  if(!tracks.length){if($('#deck')?.open)$('#songs').click();else player();return}
  if(current<0)return playTrack(0)
  if(audio.paused)audio.play().catch(()=>toast('Не удалось воспроизвести трек'))
@@ -299,12 +303,13 @@ function createDeck(){
 }
 modal.onclose=()=>{if(modal.contains($('#toast')))document.body.append($('#toast'));if(!modal.open)modal.replaceChildren()}
 function refreshAudio(){
+ addSpectrum()
  document.body.classList.toggle('spinning',!audio.paused)
  $('#music').classList.toggle('playing',!audio.paused)
  document.querySelectorAll('.actions .play').forEach(b=>b.innerHTML=I(audio.paused?'play':'pause'))
 }
 function removeTrack(j){tracks.splice(j,1);if(j===current){audio.pause();audio.removeAttribute('src');audio.load();current=-1;URL.revokeObjectURL(src)}else if(j<current)current--;remember();showList()}
-function playTrack(j){if(!tracks.length)return;current=(j+tracks.length)%tracks.length;if(src)URL.revokeObjectURL(src);audio.src=src=URL.createObjectURL(tracks[current]);audio.play().catch(()=>{$('#deck')?.open?$('#deck .trackName').textContent='Не удалось открыть файл':toast('Ошибка воспроизведения')});showList()}
+function playTrack(j){if(!tracks.length)return;connectMusic();current=(j+tracks.length)%tracks.length;if(src)URL.revokeObjectURL(src);audio.src=src=URL.createObjectURL(tracks[current]);audio.play().catch(()=>{$('#deck')?.open?$('#deck .trackName').textContent='Не удалось открыть файл':toast('Ошибка воспроизведения')});showList()}
 $('#songs').onchange=e=>{let start=tracks.length;tracks.push(...e.target.files);e.target.value='';remember();if(current<0&&tracks.length>start)playTrack(start);showList()}
 audio.onended=()=>playTrack(current+1)
 audio.onplay=audio.onpause=refreshAudio

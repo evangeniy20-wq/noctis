@@ -73,7 +73,7 @@ function render(){
  document.body.classList.toggle('compact',page!==0)
  let title=$('h1'),main=$('main'),foot=$('footer')
  if(page===0)title.insertAdjacentHTML('afterend','<p class="quote">'+quote+'</p>')
- if(page>=4){title.textContent=shortcuts[page-4];main.innerHTML=[health,habitPage,diary,focusPage][page-4]();main.append(foot)}
+ if(page>=4){title.textContent=shortcuts[page-4];main.innerHTML=[health,habitPage,diary,focusPage,insight,timeline][page-4]();main.append(foot)}
  if(page===2){main.innerHTML=board();main.append(foot)}
  if(page===3)main.insertAdjacentHTML('afterbegin','<div class="flow">'+btn('За 7 дней','pickDate(3,today())')+btn('Итоги к воскресенью','pickDate(3,shift(today(),-date(today()).getDay()))')+'</div>'+weekly())
  if(page===0&&date(day).getDay()===0)main.insertAdjacentHTML('beforeend',weekly())
@@ -84,6 +84,7 @@ function render(){
  if(page>2){$('#banner .primary').onclick=()=>pickDate(page,today())}
  if(!session.until||seconds())updateTimer()
  atmosphere()
+ plusUI()
  if(changed){
  brain()
  if(!reduceMotion.matches){
@@ -167,13 +168,13 @@ function goalEdit(t,j){
  edit(t===2?'Цель':'Мечта',field('text','Название',a.text,'text','required maxlength="300"')+field('due','Срок',a.due,'date')+mediaInput('photo','Фото для доски')+(a.photo?'<label class="field"><input type="checkbox" name="clear">Убрать фото</label>':'')+area('steps','Этапы · каждый с новой строки',a.steps?.map(s=>s.title).join('\n'))+number('progress','Прогресс без этапов, %',a.progress??(a.done?100:0),100,1),async f=>{
  let photo=f.has('clear')?null:await upload(f.get('photo'),a.photo)
  let steps=f.get('steps').split('\n').map(s=>s.trim()).filter(Boolean).map(title=>a.steps?.find(s=>s.title===title)||{title,id:uid(),done:false})
- let l=writeGlobal(t);l[j??l.length]={text:f.get('text'),due:f.get('due'),progress:+f.get('progress'),steps,photo}
+ let l=writeGlobal(t);l[j??l.length]={id:a.id||(a.text?String(hashId(a.text+'-'+t+'-'+j)):uid()),updated:today(),text:f.get('text'),due:f.get('due'),progress:+f.get('progress'),steps,photo}
  },a.text?()=>entries(t).splice(j,1):null)
 }
 function writeGlobal(t){return (data.global??={})[types[t]]??=[]}
 function progress(a){return a.steps?.length?Math.round(100*a.steps.filter(s=>s.done).length/a.steps.length):a.progress??(a.done?100:0)}
 function goalToggle(t,j,i){
- let a=entries(t)[j],s=a.steps?.[i]
+ let a=entries(t)[j],s=a.steps?.[i];a.updated=today()
  if(!s){a.progress=progress(a)===100?0:100;a.done=a.progress===100}
  else{s.done=!s.done;for(let k of dates())for(let x of data[k].Задачи||[])if(x.link===s.id)x.done=s.done}
  change()
@@ -192,7 +193,7 @@ function board(){return [2,3].map(t=>'<div class="spread" style="margin:22px 0 1
  }).join('')||'<article>'+hint(t===2?'Выбери цель, добавь фото и разбей путь на этапы.':'Сохрани мечту и добавь к ней фотографию.')+'</article>')+'</div>').join('')}
 function linked(id,done){
  if(!id)return
- for(let t of [2,3])for(let a of entries(t))for(let s of a.steps||[])if(s.id===id)s.done=done
+ for(let t of [2,3])for(let a of entries(t))for(let s of a.steps||[])if(s.id===id){s.done=done;a.updated=today()}
  for(let k of dates())for(let x of data[k].Задачи||[])if(x.link===id)x.done=done
 }
 function weekly(){
@@ -223,7 +224,7 @@ async function seal(obj,key){
  return {iv:b64(iv),cipher:b64(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,utf.encode(JSON.stringify(obj))))}
 }
 async function unseal(obj,key){let bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:un64(obj.iv)},key,un64(obj.cipher));return JSON.parse(new TextDecoder().decode(bytes))}
-function lock(){diaryKey=null;unlocked={};diarySalt=null;if(page===6)render()}
+function lock(){diaryKey=null;unlocked={};diarySalt=null;if(page===6||page===9)render()}
 function pinBox(mode){
  edit(mode===1?'Создать PIN':mode===2?'Снять PIN':'Открыть дневник',field('pin','PIN · от 6 до 12 цифр','','password','required inputmode="numeric" pattern="[0-9]{6,12}" autocomplete="off"')+(mode===1?field('again','Повтори PIN','','password','required inputmode="numeric"')+hint('Сохрани PIN отдельно. Без него восстановить зашифрованные тексты нельзя. Фото и аудио хранятся отдельно в закрытом аккаунте. Заметки на главной остаются открытыми.') :''),async f=>{
  let pin=f.get('pin'),salt=mode===1?b64(crypto.getRandomValues(new Uint8Array(16))):data.pin.salt
@@ -278,7 +279,7 @@ function clockText(v){return String(Math.floor(v/60)).padStart(2,'0')+':'+String
 function focusPage(){
  let totals=new Map
  for(let k of dates())for(let x of data[k].focus||[])totals.set(x.project,(totals.get(x.project)||0)+x.seconds)
- return '<div class="grid">'+section(session.phase?'Перерыв':'Концентрация','<div id="clock">'+clockText(seconds())+'</div><p class="story">'+esc(session.task||'Выбери одно дело')+'</p><small>'+esc(session.project||'Без проекта')+'</small><div class="flow">'+btn(session.until?'Пауза':'Старт','startPause()','primary timerBtn')+btn('Завершить','finishFocus()')+btn('Уединение','solitude()')+'</div>'+hint('Оставь вкладку открытой. Таймер учитывает время, пока экран заблокирован.'),btn(I('settings'),'setFocus()','square'))+section('Время по проектам',hint('За всё время')+([...totals].map(([p,v])=>'<div class="item"><span class="txt">'+esc(p)+'</span>'+Math.floor(v/3600)+' ч '+Math.floor(v%3600/60)+' мин '+v%60+' с</div>').join('')||hint('Завершённые рабочие сессии появятся здесь.'))+btn('Выбрать задачу','setFocus()'))+'</div>'
+ return '<div class="grid">'+section(session.phase?'Перерыв':'Концентрация','<div id="clock">'+clockText(seconds())+'</div><p class="story">'+esc(session.task||'Выбери одно дело')+'</p><small>'+esc(session.project||'Без проекта')+'</small><div class="flow">'+btn(session.until?'Пауза':'Старт','startPause()','primary timerBtn')+btn('Завершить','finishFocus()')+btn('Погружение','solitude()')+'</div>'+hint('Оставь вкладку открытой. Таймер учитывает время, пока экран заблокирован.'),btn(I('settings'),'setFocus()','square'))+section('Время по проектам',hint('За всё время')+([...totals].map(([p,v])=>'<div class="item"><span class="txt">'+esc(p)+'</span>'+Math.floor(v/3600)+' ч '+Math.floor(v%3600/60)+' мин '+v%60+' с</div>').join('')||hint('Завершённые рабочие сессии появятся здесь.'))+btn('Выбрать задачу','setFocus()'))+'</div>'
 }
 function setFocus(){
  if(session.until||session.spent)return toast('Заверши текущую сессию перед настройкой')
@@ -303,10 +304,10 @@ function updateTimer(){
  if(session.until&&page!==7){if(!chip){document.body.insertAdjacentHTML('beforeend',btn('','go(7)','pill timerChip'));chip=$('.timerChip')}chip.textContent=clockText(n)}else chip?.remove()
 }
 function solitude(){
- let e=document.createElement('div');e.id='solo';e.innerHTML='<div class="clockLabel"></div><div id="bigTime"></div><h2>'+esc(session.task||'Время для себя')+'</h2><button aria-label="Музыка" onclick="player()">'+record(Math.max(0,current),true)+'</button><div class="controls">'+btn('Старт','startPause()','pill timerBtn')+btn(I('music'),'player()')+btn('Выйти','leaveSolo()')+'</div>';document.body.append(e);document.body.style.overflow='hidden'
+ let e=document.createElement('div');e.id='solo';e.innerHTML='<div class="clockLabel"></div><div id="bigTime"></div><h2>'+esc(session.task||'Время для себя')+'</h2><button aria-label="Музыка" onclick="player()">'+record(Math.max(0,current),true)+'</button><div class="controls">'+btn('Старт','startPause()','pill timerBtn')+btn(I('music'),'player()')+btn('Выйти','leaveSolo()')+'</div>';document.body.append(e);document.body.style.overflow='hidden';e.prepend(neuralCanvas);addSpectrum();brain()
  e.onpointermove=e.onpointerdown=()=>{e.classList.remove('sleeping');clearTimeout(idle);idle=setTimeout(()=>e.classList.add('sleeping'),4000)};e.onpointermove();updateTimer();e.requestFullscreen?.().catch(()=>{})
 }
-function leaveSolo(){if(document.fullscreenElement)document.exitFullscreen();$('#solo')?.remove();document.body.style.overflow=''}
+function leaveSolo(){if(document.fullscreenElement)document.exitFullscreen();if($('#solo')){scene.prepend(neuralCanvas);$('#solo').remove();brain()}document.body.style.overflow=''}
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)leaveSolo()})
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#solo')&&!$('dialog[open]'))leaveSolo()})
 let collections=[{name:'Моя музыка',files:[]}],pl=0,covers={},loaded=false,ctx,layers={},sleepUntil=0
@@ -353,9 +354,9 @@ function player(){
 function showList(){
  if($('.home .studio'))$('.home .studio').innerHTML=studio()
  if($('#solo'))$('#solo button').innerHTML=record(Math.max(0,current),true)
- if(!$('#musicList'))return
+ addSpectrum();if(!$('#musicList'))return
  if($('#lists'))$('#lists').innerHTML=collections.map((l,i)=>'<option value="'+i+'" '+(pl===i?'selected':'')+'>'+esc(l.name)+'</option>').join('')
- $('#deck .studio').innerHTML=studio(true)
+ $('#deck .studio').innerHTML=studio(true);addSpectrum()
  $('#musicList').innerHTML=tracks.map((f,j)=>'<div class="item '+(j===current?'selected':'')+'"><button class="txt" onclick="'+(current===j?'switchPlay()':'playTrack('+j+')')+'">'+record(j,current===j)+'<span>'+titleOf(f)+'</span></button><div class="spread">'+btn('Обложка','setCover('+j+')','muted')+'<button aria-label="Убрать трек" onclick="removeTrack('+j+')">'+I('x')+'</button></div></div>').join('')||hint('Выбери один или несколько треков. Музыка остаётся в этом браузере.')
  let item=$('#musicList .selected');if(item)$('#musicList').scrollLeft=item.offsetLeft-$('#musicList').offsetLeft
  audio.style.display=current>=0?'block':'none'
@@ -393,4 +394,4 @@ setInterval(()=>{updateTimer();if(sleepUntil&&Date.now()>=sleepUntil)silence()
  if(lastDate!==today()&&!modal.open){if(day===lastDate){day=today();render()}lastDate=today()}
 },1000)
 setInterval(atmosphere,60000)
-render();brain();initMusic();sync()
+

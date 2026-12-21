@@ -1,4 +1,4 @@
-# NOCTIS 2.0
+# NOCTIS 3.0
 
 Персональный планер с дневником, привычками, целями, трекером здоровья, таймером концентрации и виниловым плеером.
 
@@ -15,7 +15,7 @@
 ```bash
 mkdir -p dist/local
 cp web/* dist/local/
-cat web/app.js web/v2.js > dist/local/app.js
+cat web/app.js web/v2.js web/v3.js > dist/local/app.js
 python3 -m http.server 8080 --bind 127.0.0.1 --directory dist/local
 ```
 

@@ -32,6 +32,20 @@ export default {
  }
  return new Response(null,{status:404})
  }
+ if(path==='/versions'&&req.method==='GET'){
+ const user=req.headers.get('oai-authenticated-user-id')
+ if(!user)return new Response(null,{status:401})
+ const prefix='versions/'+encodeURIComponent(user)+'/',options={headers:{'Cache-Control':'private, no-store'}}
+ const slot=new URL(req.url).searchParams.get('slot')
+ if(slot!==null){
+ if(!/^(?:[0-9]|1[0-3])$/.test(slot))return new Response(null,{status:400})
+ const obj=await env.BUCKET.get(prefix+slot)
+ if(!obj)return new Response(null,{status:404})
+ return Response.json({data:await obj.json(),when:obj.uploaded},options)
+ }
+ const list=await env.BUCKET.list({prefix,limit:14})
+ return Response.json(list.objects.map(o=>({slot:Number(o.key.slice(prefix.length)),when:o.uploaded})),options)
+ }
  if(path==='/journal'){
  const user=req.headers.get('oai-authenticated-user-id')
  if(!user)return new Response(null,{status:401})
@@ -45,6 +59,17 @@ export default {
  if(body.length>8000000)return new Response(null,{status:413})
  let d;try{d=JSON.parse(body)}catch{}
  if(!d||typeof d!=='object'||Array.isArray(d))return new Response(null,{status:400})
+ // Keep the first pre-edit state for each UTC day, in a 14-slot ring.
+ if(v){
+ const now=Math.floor(Date.now()/86400000)
+ const slot='versions/'+encodeURIComponent(user)+'/'+(now%14)
+ const prior=await env.BUCKET.head(slot)
+ if(!prior||Math.floor(prior.uploaded.getTime()/86400000)!==now){
+ const current=await env.BUCKET.get(k)
+ if(!current||current.etag!==v)return new Response(null,{status:409})
+ await env.BUCKET.put(slot,current.body,{onlyIf:prior?{etagMatches:prior.etag}:{etagDoesNotMatch:'*'},httpMetadata:{contentType:'application/json'}})
+ }
+ }
  const obj=await env.BUCKET.put(k,body,{onlyIf:v?{etagMatches:v}:{etagDoesNotMatch:'*'},httpMetadata:{contentType:'application/json'}})
  return obj?Response.json({version:obj.etag},opts):new Response(null,{status:409})
  }
