@@ -64,7 +64,11 @@ async function upload(file,old){
 }
 function jump(n){day=shift(day,n);month=day.slice(0,7)+'-01';render()}
 function pickDate(p,k){day=k;go(p)}
+let previousView=''
 function render(){
+ const view=page+'/'+day+'/'+month
+ const changed=previousView!==view
+ previousView=view
  baseRender()
  document.body.classList.toggle('compact',page!==0)
  let title=$('h1'),main=$('main'),foot=$('footer')
@@ -80,6 +84,14 @@ function render(){
  if(page>2){$('#banner .primary').onclick=()=>pickDate(page,today())}
  if(!session.until||seconds())updateTimer()
  atmosphere()
+ if(changed){
+ rain()
+ if(!reduceMotion.matches){
+ const rise=(el,i)=>el.animate([{opacity:0,transform:'translateY(15px)'},{opacity:1,transform:'translateY(0)'}],{duration:480,delay:i*55,easing:'cubic-bezier(.18,.75,.2,1)',fill:'backwards'})
+ document.querySelectorAll('#banner>*').forEach(rise)
+ document.querySelectorAll('main .card,main article').forEach((el,i)=>rise(el,Math.min(i+1,8)))
+ }
+ }
 }
 let themes=['Автоматически','Утро','Пасмурный день','Закат','Глубокая ночь']
 function atmosphere(){
@@ -89,7 +101,7 @@ function atmosphere(){
  document.body.classList.toggle('still',!rainOn)
 }
 function prefs(){
- edit('Настройки',field('name','Как тебя называть?',data.name||'Женя','text','required maxlength="24"')+select('mode','Освещение',themes,+localStorage.noctisMode||0)+'<label class="field"><input type="checkbox" name="rain" '+(rainOn?'checked':'')+'>Дождь и свет за окном</label>'+mediaInput('bg','Свой фон')+(data.bg?'<label class="field"><input type="checkbox" name="reset">Вернуть стандартный фон</label>':'')+'<details><summary>Установить на iPhone</summary>'+hint('Открой NOCTIS в Safari. В меню «Поделиться» выбери «На экран Домой», включи «Открыть как веб-приложение» и нажми «Добавить».')+'</details>'+hint(staticMode?'Данные сохраняются только в этом браузере. При очистке данных сайта записи будут потеряны. Синхронизация не подключена.':'Записи, фон и вложения сохраняются в аккаунте. Музыка и настройки освещения остаются в браузере.'),async f=>{
+ edit('Настройки',field('name','Как тебя называть?',data.name||'Женя','text','required maxlength="24"')+select('mode','Освещение',themes,+localStorage.noctisMode||0)+'<label class="field"><input type="checkbox" name="rain" '+(rainOn?'checked':'')+'>Анимированный дождь на стекле</label>'+mediaInput('bg','Свой фон')+(data.bg?'<label class="field"><input type="checkbox" name="reset">Вернуть стандартный фон</label>':'')+'<details><summary>Установить на iPhone</summary>'+hint('Открой NOCTIS в Safari. В меню «Поделиться» выбери «На экран Домой», включи «Открыть как веб-приложение» и нажми «Добавить».')+'</details>'+hint(staticMode?'Данные сохраняются только в этом браузере. При очистке данных сайта записи будут потеряны. Синхронизация не подключена.':'Записи, фон и вложения сохраняются в аккаунте. Музыка и настройки освещения остаются в браузере.'),async f=>{
  data.bg=f.has('reset')?null:await upload(f.get('bg'),data.bg);data.name=f.get('name').trim();localStorage.noctisMode=f.get('mode');rainOn=f.has('rain');localStorage.rain=rainOn?'on':'off';rain()
  })
 }

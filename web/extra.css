@@ -1,9 +1,6 @@
 :root{--wall:url(city.webp);--tone:#567ab421;--light:1;--sky:#8799b9}
 body:before{background-image:var(--wall)}
 .hero:before{background-image:linear-gradient(90deg,#05090eca,transparent 65%),linear-gradient(0deg,var(--tone),transparent),var(--wall);filter:brightness(var(--light));transition:filter 2s}
-.hero:after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 30% 67%,var(--sky),transparent 55%) no-repeat;background-size:25% 28%;mix-blend-mode:screen;opacity:.14;animation:pass 14s linear infinite}
-@keyframes pass{0%,30%{background-position:-50% 65%}65%,100%{background-position:165% 65%}}
-.still .hero:after{display:none}
 .quote{max-width:49%;color:#e0e6ef;line-height:1.55;font-size:15px;margin:-14px 0 22px;text-shadow:0 1px 5px #000}
 .shortcuts{display:flex;gap:10px;margin-bottom:18px;position:relative;flex-wrap:wrap}
 .shortcuts button{flex:auto;min-height:44px;background-color:#0d131bab}
@@ -39,3 +36,24 @@ details{margin-top:16px}summary{cursor:pointer;padding:9px 0}
 button:focus-visible{outline:2px solid #fff;outline-offset:2px}.story{white-space:pre-wrap;overflow-wrap:anywhere}
 @media(min-width:801px) and (max-width:1100px){nav{gap:15px}nav button svg{display:none}.brand{font-size:16px}}
 @media(max-width:800px){.hero:before{background-image:linear-gradient(0deg,#080d12d9 8%,transparent 77%),linear-gradient(90deg,#070b1180,transparent 90%),linear-gradient(var(--tone),var(--tone)),var(--wall)}.quote{max-width:95%;font-size:14px;margin:-10px 0 13px}.shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}.shortcuts button{font-size:14px;padding:8px;gap:7px}.compact .hero{height:245px}.timerChip{bottom:calc(74px + env(safe-area-inset-bottom))}#solo .controls{flex-wrap:wrap;justify-content:center}.hero .wrap{padding-bottom:48px}.compact .hero .wrap{padding-bottom:50px}.stats>div{min-width:0;overflow-wrap:anywhere}}
+#rain{opacity:.94;mask-image:linear-gradient(90deg,#0005 0%,#0007 26%,#000 46%);-webkit-mask-image:linear-gradient(90deg,#0005 0%,#0007 26%,#000 46%)}
+@media(max-width:800px){#rain{mask-image:linear-gradient(#000 32%,#0005 88%);-webkit-mask-image:linear-gradient(#000 32%,#0005 88%)}}
+@keyframes tide{from{transform:translateY(-3px)}to{transform:translateY(4px)}}
+@keyframes trace{to{stroke-dashoffset:-240}}
+@keyframes dial{0%,100%{transform:rotate(-18deg)}45%{transform:rotate(15deg)}65%{transform:rotate(8deg)}}
+@keyframes stepBar{0%,100%{transform:scaleY(.5)}50%{transform:scaleY(1)}}
+@keyframes checkedIn{from{transform:scale(.6)}65%{transform:scale(1.17)}to{transform:scale(1)}}
+@media(prefers-reduced-motion:no-preference){
+ .cards .card:first-child .art path{animation:tide 1.8s ease-in-out infinite alternate}
+ .art path:nth-child(2){animation-delay:-.25s!important}.art path:nth-child(3){animation-delay:-.5s!important}.art path:nth-child(4){animation-delay:-.75s!important}.art path:nth-child(5){animation-delay:-1s!important}.art path:nth-child(6){animation-delay:-1.25s!important}
+ .cards .card:nth-child(2) .art path{stroke-dasharray:190 50;animation:trace 3.4s linear infinite}
+ .cards .card:nth-child(3) g path:last-child{transform-origin:0 0;animation:dial 4.5s ease-in-out infinite}
+ .cards .card:nth-child(4) rect{transform-box:fill-box;transform-origin:center bottom;animation:stepBar 2s ease-in-out infinite}
+ .card rect:nth-child(2n){animation-delay:-.55s!important}.card rect:nth-child(3n){animation-delay:-1.3s!important}.card rect:nth-child(5n){animation-delay:-1.7s!important}
+ .checked svg{animation:checkedIn .34s ease-out}
+ .stats i,.bar div{animation:chartIn .65s ease-out;transform-origin:bottom}
+ .shortcuts button:hover{transform:translateY(-2px);background-color:#354154a1}
+ .record{animation-duration:2.6s}
+ .spinning .activeDisc:before{content:'';position:absolute;inset:5%;border-radius:50%;border:1.5px solid transparent;border-top-color:#e0e9fa70}
+}
+@keyframes chartIn{from{transform:scaleY(0)}to{transform:scaleY(1)}}
