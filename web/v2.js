@@ -21,14 +21,44 @@ function edit(title,html,fn,del){
  if(del)removeBtn(del)
 }
 function img(id){return id?'<img alt="" class="picture" src="'+esc(mediaURL(id))+'">':''}
-function mediaURL(id){return local?localStorage.getItem('blob-'+id)||'':'/media/'+id}
+const localBlobs=new Map()
+function blobStore(){
+ return new Promise((ok,fail)=>{
+ const req=indexedDB.open('NoctisAttachments',1)
+ req.onupgradeneeded=()=>req.result.createObjectStore('files')
+ req.onerror=()=>fail(req.error)
+ req.onsuccess=()=>ok(req.result)
+ })
+}
+async function storeAttachment(id,file){
+ const db=await blobStore()
+ try{await new Promise((ok,fail)=>{
+ const tx=db.transaction('files','readwrite')
+ tx.oncomplete=ok;tx.onabort=()=>fail(tx.error)
+ tx.objectStore('files').put(file,id)
+ });localBlobs.set(id,URL.createObjectURL(file))}finally{db.close()}
+}
+async function loadAttachment(id){
+ if(localBlobs.has(id))return
+ localBlobs.set(id,'')
+ try{
+ const db=await blobStore(),req=db.transaction('files').objectStore('files').get(id)
+ req.onsuccess=()=>{if(!req.result)return
+ const url=URL.createObjectURL(req.result);localBlobs.set(id,url)
+ for(const el of document.querySelectorAll('img,audio[controls]'))if(el.getAttribute('src')==='#attachment-'+id)el.src=url
+ if(data.bg===id)atmosphere()}
+ db.close()
+ }catch{toast('Не удалось прочитать вложение')}
+}
+function mediaURL(id){if(staticMode){loadAttachment(id);return localBlobs.get(id)||'#attachment-'+id}return local?localStorage.getItem('blob-'+id)||'':'/media/'+id}
 function mediaInput(name,title,audioFile=false){return '<label>'+title+'<input name="'+name+'" type="file" accept="'+(audioFile?'audio/*':'image/jpeg,image/png,image/webp,image/avif')+'"></label>'}
 function readURL(blob){return new Promise((resolve,reject)=>{let r=new FileReader;r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob)})}
 async function upload(file,old){
  if(!file?.size)return old
  if(file.size>18000000)throw Error('Размер файла должен быть до 18 МБ')
  let id=uid()
- if(local)localStorage.setItem('blob-'+id,await readURL(file))
+ if(staticMode)await storeAttachment(id,file)
+ else if(local)localStorage.setItem('blob-'+id,await readURL(file))
  else{let r=await fetch('/media/'+id,{method:'PUT',headers:{'X-Noctis':'1','Content-Type':file.type},body:file});if(!r.ok)throw Error('Ошибка загрузки. Попробуй JPEG, PNG или аудио MP4, WAV, MP3.')}
  return id
 }
@@ -59,7 +89,7 @@ function atmosphere(){
  document.body.classList.toggle('still',!rainOn)
 }
 function prefs(){
- edit('Настройки',field('name','Как тебя называть?',data.name||'Женя','text','required maxlength="24"')+select('mode','Освещение',themes,+localStorage.noctisMode||0)+'<label class="field"><input type="checkbox" name="rain" '+(rainOn?'checked':'')+'>Дождь и свет за окном</label>'+mediaInput('bg','Свой фон')+(data.bg?'<label class="field"><input type="checkbox" name="reset">Вернуть стандартный фон</label>':'')+'<details><summary>Установить на iPhone</summary>'+hint('Открой NOCTIS в Safari. В меню «Поделиться» выбери «На экран Домой», включи «Открыть как веб-приложение» и нажми «Добавить».')+'</details>'+hint('Записи, фон и вложения сохраняются в аккаунте. Музыка и настройки освещения остаются в браузере.'),async f=>{
+ edit('Настройки',field('name','Как тебя называть?',data.name||'Женя','text','required maxlength="24"')+select('mode','Освещение',themes,+localStorage.noctisMode||0)+'<label class="field"><input type="checkbox" name="rain" '+(rainOn?'checked':'')+'>Дождь и свет за окном</label>'+mediaInput('bg','Свой фон')+(data.bg?'<label class="field"><input type="checkbox" name="reset">Вернуть стандартный фон</label>':'')+'<details><summary>Установить на iPhone</summary>'+hint('Открой NOCTIS в Safari. В меню «Поделиться» выбери «На экран Домой», включи «Открыть как веб-приложение» и нажми «Добавить».')+'</details>'+hint(staticMode?'Данные сохраняются только в этом браузере. При очистке данных сайта записи будут потеряны. Синхронизация не подключена.':'Записи, фон и вложения сохраняются в аккаунте. Музыка и настройки освещения остаются в браузере.'),async f=>{
  data.bg=f.has('reset')?null:await upload(f.get('bg'),data.bg);data.name=f.get('name').trim();localStorage.noctisMode=f.get('mode');rainOn=f.has('rain');localStorage.rain=rainOn?'on':'off';rain()
  })
 }

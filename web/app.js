@@ -25,7 +25,8 @@ let day=today(),month=day.slice(0,7)+'-01',page=0,data={},timer
 function toast(s){let m=document.querySelector('dialog[open]'),t=$('#toast');(m||document.body).append(t);t.classList.toggle('pop',!!m);$('#toast').textContent=s;$('#toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('#toast').hidden=true,3400)}
 function box(title,html){if(modal.contains($('#toast')))document.body.append($('#toast'));modal.innerHTML='<div class="head"><h2>'+title+'</h2><button class="square" aria-label="Закрыть" onclick="modal.close()">'+I('x')+'</button></div>'+html;if(!modal.open)modal.showModal()}
 
-const local=location.protocol==='file:'||location.hostname==='localhost'||location.hostname==='127.0.0.1'
+const staticMode=document.documentElement.hasAttribute('data-static')
+const local=staticMode||location.protocol==='file:'||location.hostname==='localhost'||location.hostname==='127.0.0.1'
 let version='',busy=false,dirty=false,ready=local,statusText=local?'На устройстве':'Загрузка…'
 try{data=JSON.parse(localStorage.getItem('noctis')||'{}');dirty=!!localStorage.getItem('pending');version=localStorage.getItem('version')||''}catch{}
 function status(s){statusText=s;if($('#state'))$('#state').textContent=s}
