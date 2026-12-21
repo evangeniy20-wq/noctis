@@ -96,8 +96,8 @@ function render(){
 let themes=['Автоматически','Утро','Пасмурный день','Закат','Глубокая ночь']
 function atmosphere(){
  let h=new Date().getHours(),m=+localStorage.noctisMode||(h<5?4:h<11?1:h<17?2:h<21?3:4),s=document.body.style
- s.setProperty('--intensity',[1,1.17,1.05,.95,.8][m]);s.setProperty('--tone',['','#f7c78844','#709bbc30','#b65c4966','#11194455'][m]);s.setProperty('--light',[1,1.22,1.02,.94,.73][m]);s.setProperty('--sky',m===3?'#ffc194':'#b9dfff')
- s.setProperty('--wall',data.bg?'url("'+mediaURL(data.bg)+'")':'radial-gradient(ellipse at 70% 40%,#091d34,#040811 65%)')
+ s.setProperty('--intensity',[1,1.08,1,.91,.81][m]);s.setProperty('--tone',['','#cdcdcd44','#94949430','#6e6e6e66','#1a1a1a55'][m]);s.setProperty('--light',[1,1.22,1.02,.94,.73][m]);s.setProperty('--sky',m===3?'#cbcbcb':'#d9d9d9')
+ s.setProperty('--wall',data.bg?'url("'+mediaURL(data.bg)+'")':'radial-gradient(ellipse at 70% 40%,#181818,#060606 65%)')
  document.body.classList.toggle('still',!animated)
 }
 function prefs(){
@@ -159,7 +159,7 @@ function habitPage(){
  return '<section class="grid">'+section('Мои привычки',habitRows()+hint('Процент за месяц рассчитан с начала привычки по выбранную дату. Пропущенные дни не стирают историю.'),btn(I('plus')+' Добавить','habitEdit()'))+
  section('Активность',hint(labelDay(list[0])+' — '+labelDay(end))+'<div class="heat">'+list.map(k=>{
  let l=(data.habits||[]).filter(a=>a.start<=k),count=l.filter(a=>checked(k,a)).length
- return '<button class="'+(k===day?'selected':'')+'" title="'+labelDay(k)+' · '+count+'/'+l.length+'" aria-label="'+labelDay(k)+'" data-k="'+k+'" style="background:rgba(207,227,255,'+(count?.2+.8*count/l.length:.06)+')" onclick="pickDate(5,this.dataset.k)"></button>'
+ return '<button class="'+(k===day?'selected':'')+'" title="'+labelDay(k)+' · '+count+'/'+l.length+'" aria-label="'+labelDay(k)+'" data-k="'+k+'" style="background:rgba(235,235,235,'+(count?.2+.8*count/l.length:.06)+')" onclick="pickDate(5,this.dataset.k)"></button>'
  }).join('')+'</div>'+hint('Каждый столбец — неделя с понедельника. Чем светлее день, тем больше выполнено. Нажми на квадрат, чтобы открыть дату.'))+'</section>'
 }
 function goalEdit(t,j){

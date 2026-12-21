@@ -163,7 +163,7 @@ const brain=(()=>{
  for(let i=0;i<1300;i++)dust.push([rng()*tau,.92+3.1*rng()**2,rng(),rng()*tau])
  const spot=document.createElement('canvas');spot.width=spot.height=64
  const c=spot.getContext('2d'),g=c.createRadialGradient(32,32,0,32,32,32)
- for(const [n,col] of [[0,'#ffffff'],[.09,'#c7ffff'],[.19,'#56e4ffb0'],[.42,'#008aff55'],[1,'#0064ff00']])g.addColorStop(n,col)
+ for(const [n,col] of [[0,'#ffffff'],[.09,'#fafafa'],[.19,'#bdbdbdb0'],[.42,'#75757555'],[1,'#45454500']])g.addColorStop(n,col)
  c.fillStyle=g;c.fillRect(0,0,64,64)
  const projected=pts.map(()=>[0,0,0])
  return function setup(){
@@ -196,23 +196,23 @@ const brain=(()=>{
  }
  ctx.clearRect(-cx,-cy,w,h)
  ctx.globalCompositeOperation='lighter'
- glow(0,0,R*1.95,.19)
+ glow(0,0,R*1.95,.1)
  for(const [angle,d,s,o] of dust){
  const a=angle+t*(s-.42)*.12, x=cos(a)*d*R*1.34,y=sin(a)*d*R*.94
  const r=.45+s*s*1.25
  if(s>.96)glow(x,y,5,.55+.25*sin(t*2+o))
  ctx.globalAlpha=(.28+.22*sin(t*1.6+o))*(1.2-d*.13)
- ctx.fillStyle='#82d9ff';ctx.fillRect(x,y,r,r)
+ ctx.fillStyle='#dedede';ctx.fillRect(x,y,r,r)
  }
  // Broken calibration rings behind the luminous graph
  const outer=R*1.16
- arc(outer,0,tau,.75,'#489aea',.28)
- arc(outer+7,0,tau,.55,'#789dc4',.16)
+ arc(outer,0,tau,.75,'#a6a6a6',.28)
+ arc(outer+7,0,tau,.55,'#989898',.16)
  for(let j=0;j<6;j++){
  const a=j*tau/6+t*.075
- arc(outer+3,a,a+.12,1.65,'#71e7ff',.63);arc(outer-4,a+.26,a+.71,.9,'#4694cb',.4)
+ arc(outer+3,a,a+.12,1.65,'#f9f9f9',.63);arc(outer-4,a+.26,a+.71,.9,'#878787',.4)
  }
- ctx.beginPath();ctx.strokeStyle='#6ddcff';ctx.lineWidth=.85;ctx.globalAlpha=.44
+ ctx.beginPath();ctx.strokeStyle='#c7c7c7';ctx.lineWidth=.85;ctx.globalAlpha=.44
  for(let j=0;j<180;j++){
  const a=j*tau/180-t*.035,r=outer+10,l=j%15===0?8:j%5===0?5:1.6
  ctx.moveTo(cos(a)*r,sin(a)*r);ctx.lineTo(cos(a)*(r+l),sin(a)*(r+l))
@@ -221,14 +221,14 @@ const brain=(()=>{
  for(let j=0;j<2;j++){
  const angle=j===0?-.24:.31
  ctx.beginPath();ctx.ellipse(0,0,R*(1.65+j*.14),R*.52,angle,0,tau)
- ctx.globalAlpha=.32;ctx.strokeStyle=j?'#3e94ff':'#75cfff';ctx.lineWidth=.8;ctx.stroke()
+ ctx.globalAlpha=.32;ctx.strokeStyle=j?'#acacac':'#c8c8c8';ctx.lineWidth=.8;ctx.stroke()
  const a=t*(j?-.31:.42)+j*3.1,x=cos(a)*R*(1.65+j*.14),y=sin(a)*R*.52
  glow(x*cos(angle)-y*sin(angle),x*sin(angle)+y*cos(angle),13,.98)
  }
  for(let i=0;i<pts.length;i++)project(pts[i],projected[i])
  for(let group=0;group<3;group++){
  ctx.beginPath();ctx.lineWidth=[.52,.68,.85][group]
- ctx.strokeStyle=['#427aff','#2c9cff','#57d8ff'][group];ctx.globalAlpha=[.24,.39,.5][group]
+ ctx.strokeStyle=['#717171','#999999','#e1e1e1'][group];ctx.globalAlpha=(mobile?[.14,.24,.36]:[.23,.38,.55])[group]
  for(const [i,j] of links){
  const a=projected[i],b=projected[j]
  if((a[2]<-.22?0:a[2]<.36?1:2)!==group)continue
@@ -237,18 +237,18 @@ const brain=(()=>{
  ctx.stroke()
  }
  const q=[0,0,0]
- ctx.fillStyle='#89dcff'
+ ctx.fillStyle='#eeeeee'
  for(const p of cloud){
- project(p,q);ctx.globalAlpha=.27+q[2]*.21;ctx.fillRect(q[0],q[1],.6+p[3],.6+p[3])
+ project(p,q);ctx.globalAlpha=(mobile?.19:.27)+q[2]*.16;ctx.fillRect(q[0],q[1],.6+p[3],.6+p[3])
  }
  for(let i=0;i<pts.length;i++){
  const [x,y,z]=projected[i],p=pts[i],f=.64+.32*sin(t*2+p[4])
- const size=(.78+p[3]*1.3)*(1+z*.44)
+ const size=(mobile?.83:1)*(.78+p[3]*1.3)*(1+z*.44)
  if(p[3]>.93)glow(x,y,size*4.8,f)
- ctx.globalAlpha=Math.min(1,f*(1+z*.34));ctx.fillStyle=z>0?'#abf7ff':'#519bff';ctx.fillRect(x-size/2,y-size/2,size,size)
+ ctx.globalAlpha=Math.min(1,f*(1+z*.34));ctx.fillStyle=z>0?'#ffffff':'#999999';ctx.fillRect(x-size/2,y-size/2,size,size)
  if(i%37===0){
  const k=(t*.42+p[3])%1
- ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(0,0);ctx.lineWidth=.6;ctx.strokeStyle='#5ddaff';ctx.globalAlpha=.32;ctx.stroke()
+ ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(0,0);ctx.lineWidth=.6;ctx.strokeStyle='#d3d3d3';ctx.globalAlpha=.32;ctx.stroke()
  glow(x*k,y*k,7,.82)
  }
  }
@@ -257,9 +257,9 @@ const brain=(()=>{
  glow(p[0]+(q[0]-p[0])*k,p[1]+(q[1]-p[1])*k,5.6,sin(k*Math.PI)*.82)
  }
  const power=.83+.15*cos(t*2.2)
- glow(0,0,R*.54,power*.85);glow(0,0,R*.22,.95)
- for(let j=0;j<3;j++){const a=j*tau/3-t*.56;arc(R*.18,a,a+1.4,1.2,'#90ffff',.81)}
- if(wave<1.6)arc(outer*wave,0,tau,2.4,'#87f6ff',.8-wave*.5)
+ glow(0,0,R*.49,power*.65);glow(0,0,R*.19,.85)
+ for(let j=0;j<3;j++){const a=j*tau/3-t*.56;arc(R*.18,a,a+1.4,1.2,'#ffffff',.81)}
+ if(wave<1.6)arc(outer*wave,0,tau,2.4,'#dfdfdf',.8-wave*.5)
  ctx.globalAlpha=1
  }
  paint(performance.now())
@@ -270,7 +270,7 @@ new ResizeObserver(brain).observe(neuralCanvas)
 let tracks=[],current=-1,db,src
 Object.assign(icons,{play:'M6 4v16l14-8Z',pause:'M6 4h4v16H6zM14 4h4v16h-4z',skip:'M4 5v14l12-7ZM19 5v14',back:'M20 5v14L8 12ZM5 5v14'})
 function plainRecord(j,active){
- const colors=['#c2cfde','#dbc6ae','#a4b9af','#c8bed5','#aaaeb7','#c79886']
+ const colors=['#ededed','#a0a0a0','#c2c2c2','#ffffff','#969696','#bababa']
  return '<span aria-hidden="true" class="record '+(active?'activeDisc':'')+'" style="--label:'+colors[j%colors.length]+'"></span>'
 }
 function titleOf(f){return esc(f.name.replace(/\.[^.]+$/,''))}

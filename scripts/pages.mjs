@@ -5,7 +5,7 @@ const html=readFileSync('web/index.html','utf8')
  .replace('href="./manifest.webmanifest"','href="../manifest.webmanifest"')
  .replace('<header>','</head><body><header>')
  .replace('<script src="app.js"></script></html>','<script src="app.js"></script><script src="v2.js"></script></body></html>')
-writeFileSync('index.html',html.replace(/(extra[.]css|app[.]js|v2[.]js)"/g,'$1?v=210"'))
+writeFileSync('index.html',html.replace(/(extra[.]css|app[.]js|v2[.]js)"/g,'$1?v=211"'))
 const manifest=JSON.parse(readFileSync('web/manifest.webmanifest','utf8'))
 manifest.start_url=manifest.scope='./'
 manifest.icons.forEach(icon=>icon.src='./web'+icon.src)
